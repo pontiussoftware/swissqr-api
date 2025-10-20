@@ -17,7 +17,7 @@ apply plugin: 'idea'
 
 application {
     applicationName = 'SwissQRService'
-    mainClassName = 'ch.pontius.swissqr.api.SwissQRServiceKt'
+    mainClass = 'ch.pontius.swissqr.api.SwissQRServiceKt'
 }
 
 repositories {

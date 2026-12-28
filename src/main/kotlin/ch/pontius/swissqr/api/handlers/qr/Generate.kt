@@ -17,13 +17,21 @@ import net.codecrete.qrbill.generator.OutputSize
 import net.codecrete.qrbill.generator.QRBill
 import java.math.BigDecimal
 
+/** Maximum width and height of a generated QR code in mm. */
+private const val MAX_DIMENSION_MM = 1000.0
+
+/** Maximum number of pixels of a generated PNG image (A4 at 599 dpi has roughly 35 megapixels). */
+private const val MAX_PIXELS = 40_000_000.0
+
+/** Maximum (absolute) scale of the amount that is accepted. */
+private const val MAX_AMOUNT_SCALE = 12
 
 @OpenApi(
     summary = "Generates a new unstructured (simple) QR code with the information provided via GET. Important: This type of QR code should not be used after September 2025.",
     path = "/api/qr/simple/{type}",
     methods = [HttpMethod.GET],
     pathParams = [
-        OpenApiParam("type", OutputSize::class, "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_BILL_EXTRA_SPACE, QR_BILL_WITH_HORIZONTAL_LINE or PAYMENT_PART_ONLY."),
+        OpenApiParam("type", OutputSize::class, "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_CODE_WITH_QUIET_ZONE, QR_BILL_EXTRA_SPACE or PAYMENT_PART_ONLY."),
     ],
     queryParams = [
         OpenApiParam("amount", Double::class, "Amount to be printed on the invoice.", required = true),
@@ -31,15 +39,15 @@ import java.math.BigDecimal
         OpenApiParam("currency", String::class, "Currency of the amount printed on the invoice.", required = true),
         OpenApiParam("message", String::class, "Message to be printed on the invoice."),
         OpenApiParam("billInformation", String::class, "Bill information to be printed on the invoice."),
-        OpenApiParam("reference", String::class, "Currency of the amount printed on the invoice."),
+        OpenApiParam("reference", String::class, "Payment reference (QR reference or creditor reference) to be printed on the invoice."),
         OpenApiParam("debtor_name", String::class, "Name of the debtor to be printed on the invoice.", required = true),
         OpenApiParam("debtor_country_code", String::class, "Country of the debtor to be printed on the invoice.", required = true),
         OpenApiParam("debtor_address_line_1", String::class, "Address line 1 of the debtor to be printed on the invoice.", required = true),
-        OpenApiParam("debtor_address_line_2", String::class, "Address line 2 of the debtor to be printed on the invoice.", required = true),
+        OpenApiParam("debtor_address_line_2", String::class, "Address line 2 of the debtor to be printed on the invoice."),
         OpenApiParam("creditor_name", String::class, "Name of the creditor to be printed on the invoice.", required = true),
         OpenApiParam("creditor_country_code", String::class, "Country of the creditor to be printed on the invoice.", required = true),
         OpenApiParam("creditor_address_line_1", String::class, "Address line 1 of the creditor to be printed on the invoice.", required = true),
-        OpenApiParam("creditor_address_line_2", String::class, "Address line 2 of the creditor to be printed on the invoice.", required = true),
+        OpenApiParam("creditor_address_line_2", String::class, "Address line 2 of the creditor to be printed on the invoice."),
         OpenApiParam("format", GraphicsFormat::class, "File format of the resulting QR code (PNG, PDF or SVG). Defaults to PNG."),
         OpenApiParam("language", Language::class, "Language of the generated bill. Options are DE, FR, IT or EN. Defaults to EN."),
         OpenApiParam("resolution", Int::class, "Resolution of the resulting image in dpi. Defaults to 150."),
@@ -59,7 +67,7 @@ fun getGenerateUnstructuredQRCode(ctx: Context) {
     /* Extract invoice data. */
     val bill = Bill(
         account = ctx.queryParam("account") ?: throw ErrorStatusException(400, "Account is required in order to generate QR invoice."),
-        amount = BigDecimal(ctx.queryParam("amount") ?: throw ErrorStatusException(400, "Amount is required in order to generate QR invoice.")),
+        amount = parseAmount(ctx),
         currency = ctx.queryParam("currency") ?: throw ErrorStatusException(400, "Currency is required in order to generate QR invoice."),
         message = ctx.queryParam("message"),
         billInformation = ctx.queryParam("billInformation"),
@@ -91,7 +99,7 @@ fun getGenerateUnstructuredQRCode(ctx: Context) {
     path = "/api/qr/structured/{type}",
     methods = [HttpMethod.GET],
     pathParams = [
-        OpenApiParam("type", OutputSize::class, "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_BILL_EXTRA_SPACE, QR_BILL_WITH_HORIZONTAL_LINE or PAYMENT_PART_ONLY."),
+        OpenApiParam("type", OutputSize::class, "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_CODE_WITH_QUIET_ZONE, QR_BILL_EXTRA_SPACE or PAYMENT_PART_ONLY."),
     ],
     queryParams = [
         OpenApiParam("amount", Double::class, "Amount to be printed on the invoice.", required = true),
@@ -99,7 +107,7 @@ fun getGenerateUnstructuredQRCode(ctx: Context) {
         OpenApiParam("account", String::class, "Account number to be printed on the invoice.", required = true),
         OpenApiParam("message", String::class, "Message to be printed on the invoice."),
         OpenApiParam("billInformation", String::class, "Bill information to be printed on the invoice."),
-        OpenApiParam("reference", String::class, "Currency of the amount printed on the invoice."),
+        OpenApiParam("reference", String::class, "Payment reference (QR reference or creditor reference) to be printed on the invoice."),
         OpenApiParam("debtor.name", String::class, "Name of the debtor to be printed on the invoice.", required = true),
         OpenApiParam("debtor.country_code", String::class, "Country of the debtor to be printed on the invoice.", required = true),
         OpenApiParam("debtor.street", String::class, "Street name of the debtor's address to be printed on the invoice.", required = true),
@@ -129,7 +137,7 @@ fun getGenerateUnstructuredQRCode(ctx: Context) {
 fun getGenerateStructuredQRCode(ctx: Context) {
     /* Extract invoice from URL parameters. */
     val bill = Bill(
-        amount = ctx.queryParam("amount")?.let { BigDecimal(it) } ?: throw ErrorStatusException(400, "Amount is required in order to generate QR invoice."),
+        amount = parseAmount(ctx),
         currency = ctx.queryParam("currency") ?: throw ErrorStatusException(400, "Currency is required in order to generate QR invoice."),
         account = ctx.queryParam("account") ?: throw ErrorStatusException(400, "Account is required in order to generate QR invoice."),
         message = ctx.queryParam("message"),
@@ -169,7 +177,7 @@ fun getGenerateStructuredQRCode(ctx: Context) {
         OpenApiParam(API_KEY_HEADER, String::class, description = "API Token used for authentication. Syntax: Bearer <Token>", required = true)
     ],
     pathParams = [
-        OpenApiParam("type", OutputSize::class, "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_BILL_EXTRA_SPACE, QR_BILL_WITH_HORIZONTAL_LINE or PAYMENT_PART_ONLY."),
+        OpenApiParam("type", OutputSize::class, "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_CODE_WITH_QUIET_ZONE, QR_BILL_EXTRA_SPACE or PAYMENT_PART_ONLY."),
     ],
     queryParams = [
         OpenApiParam("format", GraphicsFormat::class, "File format of the resulting QR code (PNG, PDF or SVG). Defaults to PNG."),
@@ -190,7 +198,9 @@ fun postGenerateStructuredQRCode(ctx: Context) {
     /* Extract invoice from request body. */
     val bill = try {
         ctx.bodyAsClass(Bill::class.java).toProcessableBill()
-    } catch (_: BadRequestResponse){
+    } catch (_: BadRequestResponse) {
+        throw ErrorStatusException(400, "HTTP body could not be parsed into a valid QR invoice model!")
+    } catch (_: IllegalArgumentException) { /* Includes SerializationException. */
         throw ErrorStatusException(400, "HTTP body could not be parsed into a valid QR invoice model!")
     }
 
@@ -199,6 +209,17 @@ fun postGenerateStructuredQRCode(ctx: Context) {
 
     /* Write results. */
     ctx.result(data)
+}
+
+/**
+ * Parses the amount from the query parameters of the given [Context].
+ *
+ * @param ctx [Context] of the request.
+ * @return The amount as [BigDecimal]
+ */
+private fun parseAmount(ctx: Context): BigDecimal {
+    val amount = ctx.queryParam("amount") ?: throw ErrorStatusException(400, "Amount is required in order to generate QR invoice.")
+    return amount.toBigDecimalOrNull() ?: throw ErrorStatusException(400, "Illegal value for parameter 'amount'. Must be a decimal number.")
 }
 
 /**
@@ -213,7 +234,7 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
     try {
         bill.format.outputSize = OutputSize.valueOf(ctx.pathParamMap().getOrDefault("type", "QR_BILL_ONLY").uppercase())
     } catch (_: IllegalArgumentException) {
-        throw ErrorStatusException(400, "Illegal value for parameter 'type'. Possible values are A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_BILL_EXTRA_SPACE, QR_BILL_WITH_HORIZONTAL_LINE or PAYMENT_PART_ONLY!")
+        throw ErrorStatusException(400, "Illegal value for parameter 'type'. Possible values are A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_CODE_WITH_QUIET_ZONE, QR_BILL_EXTRA_SPACE or PAYMENT_PART_ONLY!")
     }
 
     try {
@@ -242,11 +263,17 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
 
     val resolution = ctx.queryParam("resolution")?.toIntOrNull() ?: 150
 
-    if (width < 0.0 || height < 0.0) {
-        throw ErrorStatusException(400, "Specified format is invalid: Width and height must be greater than zero.")
+    if (!(width > 0.0 && width <= MAX_DIMENSION_MM) || !(height > 0.0 && height <= MAX_DIMENSION_MM)) { /* Also rejects NaN. */
+        throw ErrorStatusException(400, "Specified format is invalid: Width and height must be greater than zero and at most ${MAX_DIMENSION_MM.toInt()} mm.")
     }
     if (resolution !in 144..<600) {
         throw ErrorStatusException(400, "Specified format is invalid: Resolution must be between 144 and 600dpi.")
+    }
+
+    /* Reject amounts with an excessive scale, which are expensive to process (the valid range is checked during validation). */
+    val amount = bill.amount
+    if (amount != null && amount.scale() !in -MAX_AMOUNT_SCALE..MAX_AMOUNT_SCALE) {
+        throw ErrorStatusException(400, "Specified bill is not valid: The amount is out of range.")
     }
 
     /* Validate QR bill. */
@@ -256,25 +283,35 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
     }
 
     /* Generate QR code. */
-    val format = GraphicsFormat.valueOf(ctx.queryParam("format")?.uppercase() ?: "PNG")
+    val format = try {
+        GraphicsFormat.valueOf(ctx.queryParam("format")?.uppercase() ?: "PNG")
+    } catch (_: IllegalArgumentException) {
+        throw ErrorStatusException(400, "Illegal value for parameter 'format'. Possible values are PNG, PDF or SVG!")
+    }
     return when(format) {
         GraphicsFormat.PNG -> {
+            val pixels = (width / 25.4 * resolution) * (height / 25.4 * resolution)
+            if (pixels > MAX_PIXELS) {
+                throw ErrorStatusException(400, "Specified format is invalid: The resulting image is too large. Reduce width, height or resolution.")
+            }
             bill.format.graphicsFormat = GraphicsFormat.PNG
-            val canvas = PNGCanvas(width, height, resolution, "Arial, Helvetica, sans-serif")
-            QRBill.draw(bill, canvas)
-            ctx.contentType("image/png")
-            canvas.toByteArray()
+            PNGCanvas(width, height, resolution, "Arial, Helvetica, sans-serif").use { canvas ->
+                QRBill.draw(bill, canvas)
+                ctx.contentType("image/png")
+                canvas.toByteArray()
+            }
         }
         GraphicsFormat.PDF -> {
             bill.format.graphicsFormat = GraphicsFormat.PDF
-            val canvas = PDFCanvas(width, height)
-            QRBill.draw(bill, canvas)
-            ctx.contentType("application/pdf")
-            canvas.toByteArray()
+            PDFCanvas(width, height).use { canvas ->
+                QRBill.draw(bill, canvas)
+                ctx.contentType("application/pdf")
+                canvas.toByteArray()
+            }
         }
         GraphicsFormat.SVG -> {
             bill.format.graphicsFormat = GraphicsFormat.SVG
-            ctx.contentType("image/svg")
+            ctx.contentType("image/svg+xml")
             QRBill.generate(bill)
         }
     }

@@ -2,7 +2,5 @@
   "server" : {
     "port": 8081
   },
-  "keys": [
-    "ApKZuefeRZnD2Rt8ckQy8KwV"
-  ]
+  "keys": []
 }

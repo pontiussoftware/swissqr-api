@@ -12,9 +12,22 @@ The API is documented using the Open API standard, which - once the service is r
 ## Building and running Swiss QR API
 Swiss QR API runs on the JVM and was written in Kotlin. In order to build Swiss QR API you will require *Java JDK 21* or higher. The project comes with an integrated Gradle wrapper. Once you have checked out the source you can run it from within the project directory using ``./gradlew run`` or build it using ``./gradlew distTar`` or ``./gradlew distZip``.
 
-Make sure you provide a path to a valid ``config.json`` file as program argument (see example file in project directory).
+## Configuration
+The service is configured through a configuration file, through environment variables or a combination of both. The path to the configuration file is provided as program argument and defaults to ``./config.json`` (see example file in project directory). The file is optional. Values provided as environment variables take precedence over the values in the file.
 
-**Important:** The ``config.json`` can be used to configure the server port of the service (8081 by default). Furthermore, you can change / add API keys that can be used to interact with the service. It is recommended to change the default key for security reasons.
+| Config file                   | Environment variable            | Default | Description                                                                              |
+|-------------------------------|---------------------------------|---------|------------------------------------------------------------------------------------------|
+| ``keys``                      | ``SWISSQR_KEYS``                | -       | **Required.** API keys that are authorized to use the service (comma separated list in the environment variable). |
+| ``server.port``               | ``SWISSQR_PORT``                | 8080    | Port used for serving HTTP requests.                                                     |
+| ``server.sslKeyStore``        | ``SWISSQR_SSL_KEYSTORE``        | -       | Path to a key store (PKCS12 or JKS) with the server certificate. Enables HTTPS.          |
+| ``server.sslKeysStorePassword`` | ``SWISSQR_SSL_KEYSTORE_PASSWORD`` | -   | Password of the key store.                                                               |
+| ``server.sslPort``            | ``SWISSQR_SSL_PORT``            | 8443    | Port used for serving HTTPS requests.                                                    |
+| ``server.sslEnforce``         | ``SWISSQR_SSL_ENFORCE``         | false   | If ``true``, requests are served via HTTPS only (requires a key store).                  |
+| ``logConfig``                 | ``SWISSQR_LOG_CONFIG``          | -       | Path to a custom Log4j2 configuration file (XML).                                        |
+
+**Important:** There is no default API key. The service refuses to start unless at least one API key has been configured. Use long, random keys, e.g., generated with ``openssl rand -hex 24``.
+
+API keys are sent with every request, either in the ``X-API-Key`` header, as ``Authorization: Bearer <key>`` or as ``api_key`` query parameter. Since they are transmitted in clear text over HTTP, you should either configure a key store to serve HTTPS or run the service behind a reverse proxy that terminates TLS.
 
 ## Dockerfile
 

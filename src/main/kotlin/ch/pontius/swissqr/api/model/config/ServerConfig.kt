@@ -18,13 +18,13 @@ data class ServerConfig(
     /** Port used for serving HTTPS requests. */
     val sslPort: Int = 8443,
 
-    /** Path to the key store file (required for SSL). */
+    /** Path to the key store file (JKS or PKCS12). HTTPS is served if, and only if, a key store is provided. */
     @Serializable(with = PathSerializer::class)
     val sslKeyStore: Path? = null,
 
     /** Keystore password. */
     val sslKeysStorePassword: String?  = null,
 
-    /** Flag indicating whether SSL should be enforced. */
+    /** Flag indicating whether SSL should be enforced. If true, requests are served via HTTPS only (requires a key store). */
     val sslEnforce: Boolean = false
 )

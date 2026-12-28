@@ -20,10 +20,17 @@ import io.javalin.openapi.plugin.OpenApiPluginConfiguration
 import io.javalin.openapi.plugin.SecurityComponentConfiguration
 import io.javalin.openapi.plugin.swagger.SwaggerConfiguration
 import io.javalin.openapi.plugin.swagger.SwaggerPlugin
+import org.eclipse.jetty.server.HttpConfiguration
+import org.eclipse.jetty.server.HttpConnectionFactory
+import org.eclipse.jetty.server.SecureRequestCustomizer
+import org.eclipse.jetty.server.ServerConnector
+import org.eclipse.jetty.server.SslConnectionFactory
+import org.eclipse.jetty.util.ssl.SslContextFactory
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.security.MessageDigest
+import kotlin.system.exitProcess
 
 /** Pattern used to remove line breaks from values that are written to the log. */
 private val LINE_BREAKS = Regex("[\\r\\n]+")
@@ -54,8 +61,14 @@ fun main(args: Array<String>) {
 
     /* Load config file and start service. */
     val configPath = Paths.get(args.firstOrNull() ?: "./config.json")
-    val config = Files.newBufferedReader(configPath).use { reader ->
-        kotlinx.serialization.json.Json.decodeFromString(Config.serializer(), reader.readText())
+    if (!Files.isRegularFile(configPath)) {
+        println("Configuration file $configPath not found; using default values and environment variables.")
+    }
+    val config = try {
+        Config.load(configPath).also { it.validate() }
+    } catch (e: IllegalArgumentException) {
+        System.err.println("Invalid configuration: ${e.message}")
+        exitProcess(1)
     }
 
     /* Prepare Log4j logging facilities. */
@@ -64,12 +77,34 @@ fun main(args: Array<String>) {
     }
 
     /* API keys that are authorized to use this service. */
-    val keys = config.keys.filter { it.isNotBlank() }.map { it.trim().toByteArray() }
+    val keys = config.keys.map { it.toByteArray() }
 
     /* Important: Loggers must not be obtained before the Log4j configuration file has been set. */
     val requestLogger = LoggerFactory.getLogger("ch.pontius.swissqr.api.requests")
 
     Javalin.create { c ->
+        /* Configure HTTP and HTTPS connectors. */
+        val keyStore = config.server.sslKeyStore
+        if (keyStore == null || !config.server.sslEnforce) {
+            c.jetty.addConnector { server, httpConfiguration ->
+                ServerConnector(server, HttpConnectionFactory(httpConfiguration)).apply { port = config.server.port }
+            }
+        }
+        if (keyStore != null) {
+            c.jetty.addConnector { server, httpConfiguration ->
+                val sslContextFactory = SslContextFactory.Server().apply {
+                    keyStorePath = keyStore.toAbsolutePath().toUri().toString()
+                    config.server.sslKeysStorePassword?.let { setKeyStorePassword(it) }
+                }
+                val httpsConfiguration = HttpConfiguration(httpConfiguration).apply {
+                    secureScheme = "https"
+                    securePort = config.server.sslPort
+                    addCustomizer(SecureRequestCustomizer())
+                }
+                ServerConnector(server, SslConnectionFactory(sslContextFactory, "http/1.1"), HttpConnectionFactory(httpsConfiguration)).apply { port = config.server.sslPort }
+            }
+        }
+
         /* Configure routes. */
         c.router.apiBuilder {
             path("api") {
@@ -150,7 +185,7 @@ fun main(args: Array<String>) {
         /* Details are logged (including stack trace) but not disclosed to the client. */
         ctx.status(500).json(ErrorStatus(500, "Internal server error."))
         requestLogger.error("Exception during handling of request to {}.", ctx.path().replace(LINE_BREAKS, " "), e)
-    }.start(config.server.port)
+    }.start()
 
     /* Wait for user to abort. */
     while (true) {

@@ -6,16 +6,21 @@ import ch.pontius.swissqr.api.model.service.bill.Address
 import ch.pontius.swissqr.api.model.service.bill.Bill
 import ch.pontius.swissqr.api.model.service.status.ErrorStatus
 import ch.pontius.swissqr.api.model.service.status.ErrorStatusException
+import ch.pontius.swissqr.api.utilities.serializers.BigDecimalSerializer
 import io.javalin.http.BadRequestResponse
 import io.javalin.http.Context
 import io.javalin.openapi.*
 import net.codecrete.qrbill.canvas.PDFCanvas
 import net.codecrete.qrbill.canvas.PNGCanvas
+import net.codecrete.qrbill.canvas.SVGCanvas
 import net.codecrete.qrbill.generator.GraphicsFormat
 import net.codecrete.qrbill.generator.Language
 import net.codecrete.qrbill.generator.OutputSize
 import net.codecrete.qrbill.generator.QRBill
 import java.math.BigDecimal
+
+/** Minimum width and height of a generated QR code in mm. */
+private const val MIN_DIMENSION_MM = 10.0
 
 /** Maximum width and height of a generated QR code in mm. */
 private const val MAX_DIMENSION_MM = 1000.0
@@ -222,7 +227,24 @@ fun postGenerateStructuredQRCode(ctx: Context) {
  */
 private fun parseAmount(ctx: Context): BigDecimal {
     val amount = ctx.queryParam("amount") ?: throw ErrorStatusException(400, "Amount is required in order to generate QR invoice.")
+    if (amount.length > BigDecimalSerializer.MAX_LENGTH) { /* Parsing a very long number is expensive. */
+        throw ErrorStatusException(400, "Illegal value for parameter 'amount'. Must be a decimal number.")
+    }
     return amount.toBigDecimalOrNull() ?: throw ErrorStatusException(400, "Illegal value for parameter 'amount'. Must be a decimal number.")
+}
+
+/**
+ * Parses an optional, numeric query parameter of the given [Context].
+ *
+ * @param ctx [Context] of the request.
+ * @param name The name of the parameter.
+ * @param parse The function used to parse the value.
+ * @return The value or null, if the parameter has not been provided.
+ * @throws ErrorStatusException If the parameter has been provided but is not a number.
+ */
+private fun <T : Number> parseNumber(ctx: Context, name: String, parse: (String) -> T?): T? {
+    val value = ctx.queryParam(name)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return parse(value) ?: throw ErrorStatusException(400, "Illegal value for parameter '$name'. Must be a number.")
 }
 
 /**
@@ -247,7 +269,7 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
     }
 
     val outputSize = bill.format.outputSize ?: throw ErrorStatusException(500, "Bill format not specified! This is a programmers error.")
-    val width = ctx.queryParam("width")?.toDoubleOrNull() ?: when(outputSize) {
+    val width = parseNumber(ctx, "width") { it.toDoubleOrNull() } ?: when(outputSize) {
         OutputSize.A4_PORTRAIT_SHEET -> 210.0
         OutputSize.QR_BILL_ONLY -> 210.0
         OutputSize.QR_BILL_EXTRA_SPACE -> 210.0
@@ -255,7 +277,7 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
         OutputSize.QR_CODE_WITH_QUIET_ZONE -> 56.0
         OutputSize.PAYMENT_PART_ONLY -> 148.0
     }
-    val height = ctx.queryParam("height")?.toDoubleOrNull() ?: when(outputSize) {
+    val height = parseNumber(ctx, "height") { it.toDoubleOrNull() } ?: when(outputSize) {
         OutputSize.A4_PORTRAIT_SHEET -> 297.0
         OutputSize.QR_BILL_EXTRA_SPACE -> 110.0
         OutputSize.QR_BILL_ONLY -> 105.0
@@ -264,10 +286,10 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
         OutputSize.PAYMENT_PART_ONLY -> 105.0
     }
 
-    val resolution = ctx.queryParam("resolution")?.toIntOrNull() ?: 150
+    val resolution = parseNumber(ctx, "resolution") { it.toIntOrNull() } ?: 150
 
-    if (!(width > 0.0 && width <= MAX_DIMENSION_MM) || !(height > 0.0 && height <= MAX_DIMENSION_MM)) { /* Also rejects NaN. */
-        throw ErrorStatusException(400, "Specified format is invalid: Width and height must be greater than zero and at most ${MAX_DIMENSION_MM.toInt()} mm.")
+    if (!(width >= MIN_DIMENSION_MM && width <= MAX_DIMENSION_MM) || !(height >= MIN_DIMENSION_MM && height <= MAX_DIMENSION_MM)) { /* Also rejects NaN. */
+        throw ErrorStatusException(400, "Specified format is invalid: Width and height must be between ${MIN_DIMENSION_MM.toInt()} and ${MAX_DIMENSION_MM.toInt()} mm.")
     }
     if (resolution !in 144..600) {
         throw ErrorStatusException(400, "Specified format is invalid: Resolution must be between 144 and 600dpi.")
@@ -314,8 +336,11 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
         }
         GraphicsFormat.SVG -> {
             bill.format.graphicsFormat = GraphicsFormat.SVG
-            ctx.contentType("image/svg+xml")
-            QRBill.generate(bill)
+            SVGCanvas(width, height, bill.format.fontFamily).use { canvas ->
+                QRBill.draw(bill, canvas)
+                ctx.contentType("image/svg+xml")
+                canvas.toByteArray()
+            }
         }
     }
 }

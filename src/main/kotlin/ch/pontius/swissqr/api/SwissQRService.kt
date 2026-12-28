@@ -123,7 +123,9 @@ fun main(args: Array<String>) {
                 val httpsConfiguration = HttpConfiguration(httpConfiguration).apply {
                     secureScheme = "https"
                     securePort = config.server.sslPort
-                    addCustomizer(SecureRequestCustomizer())
+                    /* No SNI host check: it rejects every request to a host name that is not part of the certificate (e.g. health
+                     * checks by IP address or requests to localhost) with a 400. Verifying the certificate is up to the client. */
+                    addCustomizer(SecureRequestCustomizer(false))
                 }
                 ServerConnector(server, SslConnectionFactory(sslContextFactory, "http/1.1"), HttpConnectionFactory(httpsConfiguration)).apply { port = config.server.sslPort }
             }

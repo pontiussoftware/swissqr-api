@@ -15,11 +15,16 @@ import java.math.BigDecimal
  * @version 1.0.0
  */
 object BigDecimalSerializer: KSerializer<BigDecimal> {
+    /** Maximum number of characters of a number that is parsed; parsing a very long number is expensive. */
+    const val MAX_LENGTH = 32
+
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("bigDecimal", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: BigDecimal) {
         encoder.encodeString(value.toPlainString())
     }
     override fun deserialize(decoder: Decoder): BigDecimal {
-        return decoder.decodeString().toBigDecimal()
+        val value = decoder.decodeString()
+        require(value.length <= MAX_LENGTH) { "Number is too long; it may consist of at most $MAX_LENGTH characters." }
+        return value.toBigDecimal()
     }
 }

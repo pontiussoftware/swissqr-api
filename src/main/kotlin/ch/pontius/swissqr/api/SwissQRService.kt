@@ -107,7 +107,7 @@ fun main(args: Array<String>) {
                         .withInfo { openApiInfo: OpenApiInfo ->
                             openApiInfo
                                 .title("Swiss QR Web Service")
-                                .version("1.0.0")
+                                .version("1.3.0")
                                 .description("This is Open API web service that can be used to generate and read Swiss QR codes for invoices.\n\nUsage requires a valid API token!")
                                 .contact("pontius software GmbH", "https://www.pontius.ch", "rg@pontius.ch")
                         }

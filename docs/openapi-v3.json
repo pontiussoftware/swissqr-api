@@ -1,1 +1,910 @@
-{"openapi":"3.0.1","info":{"title":"Swiss QR Web Service","description":"A web service that can be used to generate and read Swiss QR codes.","contact":{"name":"pontius software GmbH","url":"https://www.pontius.ch","email":"rg@pontius.ch"},"version":"1.0"},"paths":{"/api/qr/generate/{type}":{"post":{"tags":["QR Generator"],"summary":"Generates a new QR code with the information provided via POST.","operationId":"postApiQrGenerateWithType","parameters":[{"name":"type","in":"path","description":"Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_BILL_WITH_HORIZONTAL_LINE or QR_CODE_ONLY.","required":true,"schema":{"type":"string"}},{"name":"format","in":"query","description":"File format of the resulting QR code (PNG, PDF or SVG). Defaults to PNG.","schema":{"type":"string"}},{"name":"width","in":"query","description":"Width of the resulting QR code in mm. Default depending on type.","schema":{"type":"number"}},{"name":"height","in":"query","description":"Height of the resulting QR code in mm. Default depending on type.","schema":{"type":"number"}},{"name":"resolution","in":"query","description":"Resolution of the resulting QR code in mm. Defaults to 150.","schema":{"type":"integer","format":"int32"}},{"name":"language","in":"query","description":"Language of the generated bill. Options are DE, FR, IT or EN. Defaults to EN.","schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Bill"}}}},"responses":{"200":{"description":"OK","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},"400":{"description":"Bad Request","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorStatus"}}}},"401":{"description":"Unauthorized","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorStatus"}}}}}}},"/api/qr/simple/{type}":{"get":{"tags":["QR Generator"],"summary":"Generates a new QR code with the information provided via GET.","operationId":"getApiQrSimpleWithType","parameters":[{"name":"type","in":"path","description":"Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_BILL_WITH_HORIZONTAL_LINE or QR_CODE_ONLY.","required":true,"schema":{"type":"string"}},{"name":"amount","in":"query","description":"Amount to be printed on the invoice.","required":true,"schema":{"type":"number"}},{"name":"account","in":"query","description":"Account number to be printed on the invoice.","required":true,"schema":{"type":"string"}},{"name":"currency","in":"query","description":"Currency of the amount printed on the invoice.","required":true,"schema":{"type":"string"}},{"name":"message","in":"query","description":"Message to be printed on the invoice.","schema":{"type":"string"}},{"name":"billInformation","in":"query","description":"Bill information to be printed on the invoice.","schema":{"type":"string"}},{"name":"reference","in":"query","description":"Currency of the amount printed on the invoice","schema":{"type":"string"}},{"name":"debtor_name","in":"query","description":"Name of the debtor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"debtor_country_code","in":"query","description":"Country of the debtor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"debtor_address_line_1","in":"query","description":"Address line 1 of the debtor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"debtor_address_line_2","in":"query","description":"Address line 2 of the debtor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"creditor_name","in":"query","description":"Name of the creditor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"creditor_country_code","in":"query","description":"Country of the creditor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"creditor_address_line_1","in":"query","description":"Address line 1 of the creditor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"creditor_address_line_2","in":"query","description":"Address line 2 of the creditor to be printed on the invoice","required":true,"schema":{"type":"string"}},{"name":"language","in":"query","description":"Language of the generated bill. Options are DE, FR, IT or EN. Defaults to EN.","schema":{"type":"string"}}],"responses":{"200":{"description":"OK","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},"400":{"description":"Bad Request","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorStatus"}}}},"401":{"description":"Unauthorized","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorStatus"}}}}}}},"/api/qr/scan":{"post":{"tags":["QR Scanner"],"summary":"Scans a swiss QR code with the given information and returns the data it contains.","operationId":"postApiQrScan","requestBody":{"content":{"image/png":{"schema":{"type":"string","format":"binary"}},"image/jpg":{"schema":{"type":"string","format":"binary"}},"application/pdf":{"schema":{"type":"string","format":"binary"}}}},"responses":{"200":{"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Bill"}}}}},"400":{"description":"Bad Request","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorStatus"}}}},"401":{"description":"Unauthorized","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorStatus"}}}}}}}},"components":{"schemas":{"Address":{"required":["countryCode","name","type"],"type":"object","properties":{"name":{"type":"string"},"countryCode":{"type":"string"},"type":{"type":"string"}},"discriminator":{"propertyName":"type"}},"Bill":{"required":["account","amount","creditor","currency","debtor"],"type":"object","properties":{"amount":{"type":"number"},"currency":{"type":"string"},"account":{"type":"string"},"creditor":{"$ref":"#/components/schemas/Address"},"debtor":{"$ref":"#/components/schemas/Address"},"message":{"type":"string"},"billInformation":{"type":"string"},"reference":{"type":"string"}}},"CombinedAddress":{"required":["addressLine1","countryCode","name"],"type":"object","allOf":[{"$ref":"#/components/schemas/Address"},{"type":"object","properties":{"addressLine1":{"type":"string"},"addressLine2":{"type":"string"}}}]},"StructuredAddress":{"required":["countryCode","houseNo","name","postalCode","street","town"],"type":"object","allOf":[{"$ref":"#/components/schemas/Address"},{"type":"object","properties":{"street":{"type":"string"},"houseNo":{"type":"string"},"postalCode":{"type":"string"},"town":{"type":"string"}}}]},"ErrorStatus":{"required":["statusCode"],"type":"object","properties":{"statusCode":{"type":"integer","format":"int32"},"statusDescription":{"type":"string"}}}}}}
+{
+  "openapi" : "3.0.3",
+  "info" : {
+    "title" : "Swiss QR Web Service",
+    "version" : "1.3.0",
+    "description" : "This is Open API web service that can be used to generate and read Swiss QR codes for invoices.\n\nUsage requires a valid API token!",
+    "contact" : {
+      "name" : "pontius software GmbH",
+      "url" : "https://www.pontius.ch",
+      "email" : "rg@pontius.ch"
+    }
+  },
+  "paths" : {
+    "/api/qr/scan" : {
+      "post" : {
+        "tags" : [ "QR Scanner" ],
+        "summary" : "Scans a swiss QR code with the given information and returns the data it contains.",
+        "parameters" : [ {
+          "name" : "X-API-Key",
+          "in" : "header",
+          "description" : "API Token used for authentication. Syntax: Bearer <Token>",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/octet-stream" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : false
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Bill"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "Content Too Large",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          }
+        },
+        "deprecated" : false,
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
+    "/api/qr/simple/{type}" : {
+      "get" : {
+        "tags" : [ "QR Generator" ],
+        "summary" : "Generates a new unstructured (simple) QR code with the information provided via GET. Important: This type of QR code should not be used after September 2025.",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "path",
+          "description" : "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_CODE_WITH_QUIET_ZONE, QR_BILL_EXTRA_SPACE or PAYMENT_PART_ONLY.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/OutputSize"
+          }
+        }, {
+          "name" : "amount",
+          "in" : "query",
+          "description" : "Amount to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "description" : "Account number to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "currency",
+          "in" : "query",
+          "description" : "Currency of the amount printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "message",
+          "in" : "query",
+          "description" : "Message to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "billInformation",
+          "in" : "query",
+          "description" : "Bill information to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "reference",
+          "in" : "query",
+          "description" : "Payment reference (QR reference or creditor reference) to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor_name",
+          "in" : "query",
+          "description" : "Name of the debtor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor_country_code",
+          "in" : "query",
+          "description" : "Country of the debtor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor_address_line_1",
+          "in" : "query",
+          "description" : "Address line 1 of the debtor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor_address_line_2",
+          "in" : "query",
+          "description" : "Address line 2 of the debtor to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor_name",
+          "in" : "query",
+          "description" : "Name of the creditor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor_country_code",
+          "in" : "query",
+          "description" : "Country of the creditor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor_address_line_1",
+          "in" : "query",
+          "description" : "Address line 1 of the creditor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor_address_line_2",
+          "in" : "query",
+          "description" : "Address line 2 of the creditor to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "format",
+          "in" : "query",
+          "description" : "File format of the resulting QR code (PNG, PDF or SVG). Defaults to PNG.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/GraphicsFormat"
+          }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "description" : "Language of the generated bill. Options are DE, FR, IT or EN. Defaults to EN.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/Language"
+          }
+        }, {
+          "name" : "resolution",
+          "in" : "query",
+          "description" : "Resolution of the resulting image in dpi. Defaults to 150.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "width",
+          "in" : "query",
+          "description" : "Width of the resulting QR code in mm. Default depending on type.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "height",
+          "in" : "query",
+          "description" : "Height of the resulting QR code in mm. Default depending on type.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "api_key",
+          "in" : "query",
+          "description" : "API Token used for authentication. Must be either set in URL or header.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          }
+        },
+        "deprecated" : false,
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    },
+    "/api/qr/structured/{type}" : {
+      "get" : {
+        "tags" : [ "QR Generator" ],
+        "summary" : "Generates a new structured QR code with the information provided via GET.",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "path",
+          "description" : "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_CODE_WITH_QUIET_ZONE, QR_BILL_EXTRA_SPACE or PAYMENT_PART_ONLY.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/OutputSize"
+          }
+        }, {
+          "name" : "amount",
+          "in" : "query",
+          "description" : "Amount to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "currency",
+          "in" : "query",
+          "description" : "Currency of the amount printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "description" : "Account number to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "message",
+          "in" : "query",
+          "description" : "Message to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "billInformation",
+          "in" : "query",
+          "description" : "Bill information to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "reference",
+          "in" : "query",
+          "description" : "Payment reference (QR reference or creditor reference) to be printed on the invoice.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor.name",
+          "in" : "query",
+          "description" : "Name of the debtor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor.country_code",
+          "in" : "query",
+          "description" : "Country of the debtor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor.street",
+          "in" : "query",
+          "description" : "Street name of the debtor's address to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor.house_no",
+          "in" : "query",
+          "description" : "House number of the debtor's address to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor.postal_code",
+          "in" : "query",
+          "description" : "Postal code of the debtor's address to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "debtor.town",
+          "in" : "query",
+          "description" : "Town of the debtor's address to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor.name",
+          "in" : "query",
+          "description" : "Name of the creditor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor.country_code",
+          "in" : "query",
+          "description" : "Country of the creditor to be printed on the invoice.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor.street",
+          "in" : "query",
+          "description" : "Street name of the creditor's address.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor.house_no",
+          "in" : "query",
+          "description" : "House number of the creditor's address.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor.postal_code",
+          "in" : "query",
+          "description" : "Postal code of the creditor's address.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "creditor.town",
+          "in" : "query",
+          "description" : "Town of the creditor's address.",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "format",
+          "in" : "query",
+          "description" : "File format of the resulting QR code (PNG, PDF or SVG). Defaults to PNG.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/GraphicsFormat"
+          }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "description" : "Language of the generated bill. Options are DE, FR, IT or EN. Defaults to EN.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/Language"
+          }
+        }, {
+          "name" : "resolution",
+          "in" : "query",
+          "description" : "Resolution of the resulting image in dpi. Defaults to 150.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "width",
+          "in" : "query",
+          "description" : "Width of the resulting QR code in mm. Default depending on type.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "height",
+          "in" : "query",
+          "description" : "Height of the resulting QR code in mm. Default depending on type.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "api_key",
+          "in" : "query",
+          "description" : "API Token used for authentication. Must be either set in URL or header.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          }
+        },
+        "deprecated" : false,
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      },
+      "post" : {
+        "tags" : [ "QR Generator" ],
+        "summary" : "Generates a new structured QR code with the information provided via POST.",
+        "parameters" : [ {
+          "name" : "X-API-Key",
+          "in" : "header",
+          "description" : "API Token used for authentication. Syntax: Bearer <Token>",
+          "required" : true,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "type",
+          "in" : "path",
+          "description" : "Type of generated invoice. Can either be A4_PORTRAIT_SHEET, QR_BILL_ONLY, QR_CODE_ONLY, QR_CODE_WITH_QUIET_ZONE, QR_BILL_EXTRA_SPACE or PAYMENT_PART_ONLY.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/OutputSize"
+          }
+        }, {
+          "name" : "format",
+          "in" : "query",
+          "description" : "File format of the resulting QR code (PNG, PDF or SVG). Defaults to PNG.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/GraphicsFormat"
+          }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "description" : "Language of the generated bill. Options are DE, FR, IT or EN. Defaults to EN.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/Language"
+          }
+        }, {
+          "name" : "width",
+          "in" : "query",
+          "description" : "Width of the resulting QR code in mm. Default depending on type.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "height",
+          "in" : "query",
+          "description" : "Height of the resulting QR code in mm. Default depending on type.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "resolution",
+          "in" : "query",
+          "description" : "Resolution of the resulting QR code in mm. Defaults to 150.",
+          "required" : false,
+          "deprecated" : false,
+          "allowEmptyValue" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Bill"
+              }
+            }
+          },
+          "required" : false
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          }
+        },
+        "deprecated" : false,
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "Address" : {
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/Structured"
+        }, {
+          "$ref" : "#/components/schemas/Combined"
+        } ]
+      },
+      "Combined" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "countryCode" : {
+            "type" : "string"
+          },
+          "addressLine1" : {
+            "type" : "string"
+          },
+          "addressLine2" : {
+            "type" : "string",
+            "nullable" : true
+          }
+        },
+        "required" : [ "name", "countryCode", "addressLine1" ]
+      },
+      "Structured" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "countryCode" : {
+            "type" : "string"
+          },
+          "street" : {
+            "type" : "string"
+          },
+          "houseNo" : {
+            "type" : "string"
+          },
+          "postalCode" : {
+            "type" : "string"
+          },
+          "town" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "countryCode", "street", "houseNo", "postalCode", "town" ]
+      },
+      "Bill" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "creditor" : {
+            "$ref" : "#/components/schemas/Address"
+          },
+          "debtor" : {
+            "$ref" : "#/components/schemas/Address",
+            "nullable" : true
+          },
+          "message" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "billInformation" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "reference" : {
+            "type" : "string",
+            "nullable" : true
+          }
+        },
+        "required" : [ "currency", "account", "creditor" ]
+      },
+      "ErrorStatus" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "description" : {
+            "type" : "string",
+            "nullable" : true
+          }
+        },
+        "required" : [ "code" ]
+      },
+      "GraphicsFormat" : {
+        "type" : "string",
+        "enum" : [ "PDF", "SVG", "PNG" ]
+      },
+      "Language" : {
+        "type" : "string",
+        "enum" : [ "DE", "FR", "IT", "RM", "EN" ]
+      },
+      "OutputSize" : {
+        "type" : "string",
+        "enum" : [ "A4_PORTRAIT_SHEET", "QR_BILL_ONLY", "QR_CODE_ONLY", "QR_BILL_EXTRA_SPACE", "QR_CODE_WITH_QUIET_ZONE", "PAYMENT_PART_ONLY" ]
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "servers" : [ ],
+  "security" : [ ]
+}

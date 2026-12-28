@@ -10,17 +10,19 @@ import java.math.BigDecimal
  * A QR bill which acts as an information vessel during communication and allows for de-/serialization from to JSON.
  * Can be converted to a [net.codecrete.qrbill.generator.Bill]
  *
+ * The [amount] and the [debtor] are optional, since the Swiss QR bill standard allows bills without them.
+ *
  * @author Ralph Gasser
  * @version 2.0.0
  */
 @Serializable
 data class Bill(
     @Serializable(with = BigDecimalSerializer::class)
-    val amount: BigDecimal,
+    val amount: BigDecimal? = null,
     val currency: String,
     val account: String,
     val creditor: Address,
-    val debtor: Address,
+    val debtor: Address? = null,
     val message: String? = null,
     val billInformation: String? = null,
     val reference: String? = null
@@ -37,10 +39,12 @@ data class Bill(
         message = b.unstructuredMessage,
         billInformation = b.billInformation,
         reference = b.reference,
-        debtor = when(b.debtor.type) {
-            net.codecrete.qrbill.generator.Address.Type.STRUCTURED -> Address.Structured(b.debtor)
-            net.codecrete.qrbill.generator.Address.Type.COMBINED_ELEMENTS -> Address.Combined(b.debtor)
-            else -> throw IllegalArgumentException("Provided debtor address format ${b.debtor.type} is not supported.")
+        debtor = b.debtor?.let { debtor ->
+            when(debtor.type) {
+                net.codecrete.qrbill.generator.Address.Type.STRUCTURED -> Address.Structured(debtor)
+                net.codecrete.qrbill.generator.Address.Type.COMBINED_ELEMENTS -> Address.Combined(debtor)
+                else -> throw IllegalArgumentException("Provided debtor address format ${debtor.type} is not supported.")
+            }
         },
         creditor = when(b.creditor.type) {
             net.codecrete.qrbill.generator.Address.Type.STRUCTURED -> Address.Structured(b.creditor)
@@ -61,7 +65,7 @@ data class Bill(
         bill.amount = this.amount
         bill.currency = this.currency
         bill.creditor = this.creditor.toProcessableAddress()
-        bill.debtor = this.debtor.toProcessableAddress()
+        bill.debtor = this.debtor?.toProcessableAddress()
         bill.unstructuredMessage = this.message
         bill.billInformation = this.billInformation
         bill.reference = this.reference

@@ -245,7 +245,7 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
     if (width < 0.0 || height < 0.0) {
         throw ErrorStatusException(400, "Specified format is invalid: Width and height must be greater than zero.")
     }
-    if (resolution < 144 || resolution >= 600) {
+    if (resolution !in 144..<600) {
         throw ErrorStatusException(400, "Specified format is invalid: Resolution must be between 144 and 600dpi.")
     }
 

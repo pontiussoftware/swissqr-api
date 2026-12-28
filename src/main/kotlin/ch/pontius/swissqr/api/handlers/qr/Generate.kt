@@ -20,7 +20,7 @@ import java.math.BigDecimal
 /** Maximum width and height of a generated QR code in mm. */
 private const val MAX_DIMENSION_MM = 1000.0
 
-/** Maximum number of pixels of a generated PNG image (A4 at 599 dpi has roughly 35 megapixels). */
+/** Maximum number of pixels of a generated PNG image (A4 at 600 dpi has roughly 35 megapixels). */
 private const val MAX_PIXELS = 40_000_000.0
 
 /** Maximum (absolute) scale of the amount that is accepted. */
@@ -269,7 +269,7 @@ private fun generateQRCode(bill: net.codecrete.qrbill.generator.Bill, ctx: Conte
     if (!(width > 0.0 && width <= MAX_DIMENSION_MM) || !(height > 0.0 && height <= MAX_DIMENSION_MM)) { /* Also rejects NaN. */
         throw ErrorStatusException(400, "Specified format is invalid: Width and height must be greater than zero and at most ${MAX_DIMENSION_MM.toInt()} mm.")
     }
-    if (resolution !in 144..<600) {
+    if (resolution !in 144..600) {
         throw ErrorStatusException(400, "Specified format is invalid: Resolution must be between 144 and 600dpi.")
     }
 

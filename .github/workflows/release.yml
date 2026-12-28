@@ -10,6 +10,9 @@ on:
   push:
     tags:
       - 'v*'
+  # Manual runs re-publish an existing release, e.g. after a registry mishap. They must be started for the tag
+  # of the release ('Use workflow from' > 'Tags'), not for a branch.
+  workflow_dispatch:
 
 concurrency:
   # Not cancel-in-progress: interrupting a publish can leave a half-written package behind.
@@ -43,6 +46,10 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            echo "::error::A release can only be published for a tag, but this run was started for the ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME}."
+            exit 1
+          fi
           if ! [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::Tag ${GITHUB_REF_NAME} is not a semantic version of the form vX.Y.Z."
             exit 1
@@ -99,6 +106,8 @@ jobs:
 
       # The committed docs/openapi-v3.json carries a placeholder instead of a version, so the version of the
       # release is stamped into a copy that is attached to the release.
+      #
+      # A manual re-run finds the release in place: it is kept and only its files are replaced.
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -108,4 +117,5 @@ jobs:
           jq --arg version "$VERSION" '.info.version = $version' docs/openapi-v3.json > openapi-v3.json
           prerelease=""
           if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" "./swissqr-${VERSION}.tar" openapi-v3.json --verify-tag --title "Release ${VERSION}" --generate-notes $prerelease
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Release ${VERSION}" --generate-notes $prerelease
+          gh release upload "$GITHUB_REF_NAME" "./swissqr-${VERSION}.tar" openapi-v3.json --clobber

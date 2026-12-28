@@ -1,4 +1,3 @@
-# Base images are pinned to an exact version and digest. Update version and digest together.
 FROM gradle:9.9.4-jdk21 AS build
 COPY --chown=gradle:gradle . /swissqr-api
 WORKDIR /swissqr-api

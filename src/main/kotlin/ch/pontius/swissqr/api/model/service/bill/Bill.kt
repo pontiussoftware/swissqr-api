@@ -34,8 +34,8 @@ data class Bill(
      */
     constructor(b: Bill): this(
         amount = b.amount,
-        currency = b.currency,
-        account = b.account,
+        currency = b.currency.orEmpty(),
+        account = b.account.orEmpty(),
         message = b.unstructuredMessage,
         billInformation = b.billInformation,
         reference = b.reference,

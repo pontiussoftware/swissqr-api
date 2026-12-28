@@ -13,7 +13,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # Actions are pinned to the commit of a release. Update commit and version comment together.
       - uses: actions/checkout@v7
       - name: set up JDK 21
         uses: actions/setup-java@v6

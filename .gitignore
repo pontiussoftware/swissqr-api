@@ -2,6 +2,7 @@
 .gradle
 .idea
 build
+logs
 
 # Java class files and jars
 *.class

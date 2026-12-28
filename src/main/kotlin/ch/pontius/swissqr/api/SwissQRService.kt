@@ -72,7 +72,7 @@ fun main(args: Array<String>) {
     }
 
     /* Prepare Log4j logging facilities. */
-    if (config.logConfig != null && Files.isRegularFile(config.logConfig)) {
+    if (config.logConfig != null) {
         System.getProperties().setProperty("log4j.configurationFile", config.logConfig.toString())
     }
 

@@ -1,0 +1,10 @@
+# Everything that is not required to build the service within the image.
+.git
+.github
+.gradle
+.idea
+build
+logs
+config.json
+Dockerfile
+.dockerignore

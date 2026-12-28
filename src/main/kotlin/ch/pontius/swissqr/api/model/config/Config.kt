@@ -101,6 +101,7 @@ data class Config(
         require(this.keys.isNotEmpty()) {
             "No API key configured. Provide at least one key, either in the configuration file ('keys') or through the environment variable $ENV_KEYS."
         }
+        require(this.logConfig == null || Files.isRegularFile(this.logConfig)) { "Log4j2 configuration file ${this.logConfig} does not exist." }
         require(this.server.port in 1..65535) { "HTTP port ${this.server.port} is not a valid port number." }
         if (this.server.sslKeyStore != null) {
             require(this.server.sslPort in 1..65535) { "HTTPS port ${this.server.sslPort} is not a valid port number." }

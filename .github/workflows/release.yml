@@ -12,7 +12,6 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }} # Results in ghcr.io/<owner>/<repository>
 
-# Actions are pinned to the commit of a release. Update commit and version comment together.
 jobs:
   release:
     name: GitHub release

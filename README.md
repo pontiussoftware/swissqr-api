@@ -29,9 +29,29 @@ The service is configured through a configuration file, through environment vari
 
 API keys are sent with every request, either in the ``X-API-Key`` header, as ``Authorization: Bearer <key>`` or as ``api_key`` query parameter. Since they are transmitted in clear text over HTTP, you should either configure a key store to serve HTTPS or run the service behind a reverse proxy that terminates TLS.
 
-## Dockerfile
+## Docker
 
-The project also comes with a Dockerfile, which can be used instead. You can build the Docker image from within the project directory using ```docker build .``` and run it using ```docker run -p 8081:8081 <image-id>```. Again, make sure you adjust the ``config.json`` file to your needs.
+Released versions are published as Docker image to the GitHub Container Registry. The image is configured through the environment variables listed above; at least ``SWISSQR_KEYS`` must be provided. Within the container, the service listens on port 8081 (HTTP) by default.
+
+```
+docker run -p 8081:8081 -e SWISSQR_KEYS=<your-api-key> ghcr.io/pontiussoftware/swissqr-api:latest
+```
+
+In order to serve HTTPS, mount a key store into the container and point the service to it:
+
+```
+docker run -p 8443:8443 \
+  -v /path/to/keystore.p12:/data/keystore.p12:ro \
+  -e SWISSQR_KEYS=<your-api-key> \
+  -e SWISSQR_SSL_KEYSTORE=/data/keystore.p12 \
+  -e SWISSQR_SSL_KEYSTORE_PASSWORD=<keystore-password> \
+  -e SWISSQR_SSL_ENFORCE=true \
+  ghcr.io/pontiussoftware/swissqr-api:latest
+```
+
+Alternatively, a configuration file can be mounted to ``/data/config.json``. Note that the image sets ``SWISSQR_PORT=8081``, which takes precedence over the port in the file. Request logs are written to ``/data/logs``.
+
+The project also comes with the Dockerfile, in case you want to build the image yourself. You can do so from within the project directory using ```docker build -t swissqr-api .```.
 
 ## Credits
 Swiss QR API relies on a bunch of great open source-libraries. The ones I would like to mention here are:

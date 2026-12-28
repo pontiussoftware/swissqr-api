@@ -14,7 +14,10 @@
     </Appenders>
     <Loggers>
         <!-- Logger for WebService -->
-        <Logger name="ch.pontius.swissqr.api.requests" level="debug" additivity="false"/>
+        <Logger name="ch.pontius.swissqr.api.requests" level="debug" additivity="false">
+            <AppenderRef ref="WEBLOG"/>
+            <AppenderRef ref="STDOUT" level="warn"/>
+        </Logger>
 
         <!-- Root logger -->
         <Root level="info">

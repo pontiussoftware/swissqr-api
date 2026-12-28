@@ -39,13 +39,14 @@ sealed interface Address {
         val town: String
     ) : Address {
 
+        /* Elements that are missing in a decoded (and possibly invalid) QR code are null and mapped to an empty string. */
         constructor(a: net.codecrete.qrbill.generator.Address): this(
-            name = a.name,
-            countryCode = a.countryCode,
-            street = a.street,
-            houseNo = a.houseNo,
-            postalCode = a.postalCode,
-            town = a.town
+            name = a.name.orEmpty(),
+            countryCode = a.countryCode.orEmpty(),
+            street = a.street.orEmpty(),
+            houseNo = a.houseNo.orEmpty(),
+            postalCode = a.postalCode.orEmpty(),
+            town = a.town.orEmpty()
         )
 
         override fun toProcessableAddress(): net.codecrete.qrbill.generator.Address {
@@ -72,10 +73,11 @@ sealed interface Address {
         val addressLine2: String?
     ) : Address {
 
+        /* Elements that are missing in a decoded (and possibly invalid) QR code are null and mapped to an empty string. */
         constructor(a: net.codecrete.qrbill.generator.Address): this(
-            name = a.name,
-            countryCode = a.countryCode,
-            addressLine1 = a.addressLine1,
+            name = a.name.orEmpty(),
+            countryCode = a.countryCode.orEmpty(),
+            addressLine1 = a.addressLine1.orEmpty(),
             addressLine2 = a.addressLine2
         )
 

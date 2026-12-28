@@ -5,8 +5,38 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.serialization' version "$version_kotlin"
 }
 
-group 'ch.pontius'
-version '1.3.0'
+/*
+ * The version of the service, derived from git. The tag `vX.Y.Z` is the only place a release version is set:
+ * a tagged, clean commit builds as `X.Y.Z`, any other commit in the `git describe` form `X.Y.Z-<n>-g<sha>`, with
+ * `-dirty` for uncommitted changes. Without a reachable tag the base is `0.0.0`, and without git at all (a source
+ * archive, the Docker build, no git installed) the build falls back to `0.0.0-unknown` rather than failing.
+ * -PswissqrVersion overrides the version.
+ *
+ * The values are read through `providers.exec`, which the configuration cache tracks.
+ */
+def git = { String... args ->
+    try {
+        def output = providers.exec {
+            commandLine(['git'] + args.toList())
+            workingDir = rootDir
+            ignoreExitValue = true
+        }
+        def text = output.standardOutput.asText.get().trim()
+        return (output.result.get().exitValue == 0 && !text.isEmpty()) ? text : null
+    } catch (Exception ignored) {
+        return null
+    }
+}
+
+def gitDescription = git('describe', '--tags', '--match', 'v[0-9]*', '--dirty', '--always', '--abbrev=8')
+def swissqrVersion = providers.gradleProperty('swissqrVersion').orNull ?: (
+    gitDescription == null ? '0.0.0-unknown'
+        : gitDescription ==~ /v[0-9].*/ ? gitDescription.substring(1)
+        : "0.0.0-g${gitDescription}" // --always: no tag reachable, only the abbreviated commit.
+)
+
+group = 'ch.pontius'
+version = swissqrVersion
 
 apply plugin: 'java'
 apply plugin: 'kotlin'
@@ -22,9 +52,6 @@ application {
 
 repositories {
     mavenCentral()
-    maven {
-        url "https://oss.sonatype.org/content/repositories/snapshots/"
-    }
 }
 
 dependencies {
@@ -73,6 +100,39 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(21))
     withJavadocJar()
     withSourcesJar()
+}
+
+/*
+ * Writes the version to a resource, from which the service reads it at runtime (e.g. for the OpenAPI document).
+ */
+def generateBuildInfo = tasks.register('generateBuildInfo') {
+    def outputDir = layout.buildDirectory.dir('generated/resources/buildInfo')
+    def buildVersion = swissqrVersion
+    inputs.property('version', buildVersion)
+    outputs.dir(outputDir)
+    doLast {
+        def file = outputDir.get().file('swissqr-build.properties').asFile
+        file.parentFile.mkdirs()
+        file.text = "version=${buildVersion}\n"
+    }
+}
+sourceSets.main.resources.srcDir(generateBuildInfo)
+
+jar {
+    manifest {
+        attributes('Implementation-Title': 'Swiss QR API', 'Implementation-Version': swissqrVersion)
+    }
+}
+
+/*
+ * Prints the version and nothing else, so that CI can reuse it (`./gradlew -q printVersion`) instead of
+ * deriving a second one.
+ */
+tasks.register('printVersion') {
+    description = 'Prints the version derived from git.'
+    group = 'help'
+    def printed = swissqrVersion
+    doLast { println(printed) }
 }
 
 ///// Default names for distributions

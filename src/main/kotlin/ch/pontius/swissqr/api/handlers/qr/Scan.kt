@@ -51,6 +51,7 @@ private const val PDF_DPI = 300.0f
         OpenApiContent(from = ByteArray::class, type = "application/pdf"),
         OpenApiContent(from = ByteArray::class, type = "application/octet-stream")
     ]),
+    security = [OpenApiSecurity("bearerAuth")],
     tags = ["QR Scanner"],
     responses = [
         OpenApiResponse("200", [OpenApiContent(Array<Bill>::class)]),

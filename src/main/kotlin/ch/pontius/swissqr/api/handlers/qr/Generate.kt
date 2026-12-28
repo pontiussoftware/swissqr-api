@@ -55,6 +55,7 @@ private const val MAX_AMOUNT_SCALE = 12
         OpenApiParam("height", Double::class, "Height of the resulting QR code in mm. Default depending on type."),
         OpenApiParam(API_KEY_PARAM, String::class, description = "API Token used for authentication. Must be either set in URL or header.", required = false)
     ],
+    security = [OpenApiSecurity("bearerAuth")],
     tags = ["QR Generator"],
     responses = [
         OpenApiResponse("200", [OpenApiContent(ByteArray::class)]),
@@ -127,6 +128,7 @@ fun getGenerateUnstructuredQRCode(ctx: Context) {
         OpenApiParam("height", Double::class, "Height of the resulting QR code in mm. Default depending on type."),
         OpenApiParam(API_KEY_PARAM, String::class, description = "API Token used for authentication. Must be either set in URL or header.", required = false)
     ],
+    security = [OpenApiSecurity("bearerAuth")],
     tags = ["QR Generator"],
     responses = [
         OpenApiResponse("200", [OpenApiContent(ByteArray::class)]),
@@ -187,6 +189,7 @@ fun getGenerateStructuredQRCode(ctx: Context) {
         OpenApiParam("resolution", Int::class, "Resolution of the resulting QR code in mm. Defaults to 150."),
     ],
     requestBody = OpenApiRequestBody([OpenApiContent(Bill::class)]),
+    security = [OpenApiSecurity("bearerAuth")],
     tags = ["QR Generator"],
     responses = [
         OpenApiResponse("200", [OpenApiContent(ByteArray::class)]),

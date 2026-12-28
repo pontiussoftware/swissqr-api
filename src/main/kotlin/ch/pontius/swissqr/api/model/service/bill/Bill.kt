@@ -59,6 +59,7 @@ data class Bill(
         val bill = Bill()
         bill.account = this.account
         bill.amount = this.amount
+        bill.currency = this.currency
         bill.creditor = this.creditor.toProcessableAddress()
         bill.debtor = this.debtor.toProcessableAddress()
         bill.unstructuredMessage = this.message

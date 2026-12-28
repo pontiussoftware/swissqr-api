@@ -1,12 +1,23 @@
+# Publishes a release of the Swiss QR API: a GitHub release with the distribution and the OpenAPI document,
+# and a container image on GHCR.
+#
+# A release is made by pushing a tag vX.Y.Z (semantic versioning) that points to a commit on the default
+# branch. The tag is the only place the version is set; the build derives it from git (see build.gradle).
+
 name: Swiss QR CI (Release)
 
 on:
   push:
     tags:
-      - 'v*' # Push events to matching v*, i.e. v1.0, v20.15.10
+      - 'v*'
+
+concurrency:
+  # Not cancel-in-progress: interrupting a publish can leave a half-written package behind.
+  group: release-${{ github.ref }}
 
 permissions:
-  contents: read
+  contents: write # To create the GitHub release.
+  packages: write # To push the image to GHCR.
 
 env:
   REGISTRY: ghcr.io
@@ -14,37 +25,49 @@ env:
 
 jobs:
   release:
-    name: GitHub release
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 30
     steps:
+      # Full history and tags: the version is derived from 'git describe'.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: set up JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin' # See 'Supported distributions' for available options
           java-version: '21'
           cache: 'gradle'
-      - name: Build distribution
-        run: ./gradlew distTar
-      - name: Create release and upload distribution
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          VERSION="${TAG#v}"
-          cp ./build/distributions/swissqr-bin.tar "./swissqr-${VERSION}.tar"
-          gh release create "$TAG" "./swissqr-${VERSION}.tar" --verify-tag --title "Release ${VERSION}"
 
-  docker:
-    name: Docker image (GHCR)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v7
+      - name: Check tag
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is not a semantic version of the form vX.Y.Z."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/${DEFAULT_BRANCH}"; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not point to a commit on ${DEFAULT_BRANCH}."
+            exit 1
+          fi
+
+      # Derived once and passed to every later build, so that all artefacts carry the same version.
+      - name: Determine version
+        id: version
+        run: |
+          version="$(./gradlew -q printVersion --no-daemon | tail -n 1)"
+          # A tag must build as exactly the version it names; anything else (a dirty tree, a second tag on the
+          # same commit) would publish a release under the wrong number.
+          if [ "${version}" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} builds as version ${version}."
+            exit 1
+          fi
+          echo "value=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build distribution
+        run: ./gradlew distTar -PswissqrVersion=${{ steps.version.outputs.value }} --no-daemon
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Log into GitHub Container Registry
@@ -58,7 +81,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # v1.3.0 results in the tags 1.3.0, 1.3 and latest
+          # v1.3.0 results in the tags 1.3.0, 1.3 and latest; a pre-release (v1.3.0-rc.1) only in 1.3.0-rc.1.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -67,7 +90,22 @@ jobs:
         with:
           context: .
           push: true
+          build-args: |
+            SWISSQR_VERSION=${{ steps.version.outputs.value }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The committed docs/openapi-v3.json carries a placeholder instead of a version, so the version of the
+      # release is stamped into a copy that is attached to the release.
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          cp ./build/distributions/swissqr-bin.tar "./swissqr-${VERSION}.tar"
+          jq --arg version "$VERSION" '.info.version = $version' docs/openapi-v3.json > openapi-v3.json
+          prerelease=""
+          if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" "./swissqr-${VERSION}.tar" openapi-v3.json --verify-tag --title "Release ${VERSION}" --generate-notes $prerelease

@@ -1,7 +1,12 @@
 FROM gradle:9.9.4-jdk21 AS build
+
+# The version of the service. It is derived from git, which is not available within the image. Hence, it is
+# passed as build argument: docker build --build-arg SWISSQR_VERSION=$(./gradlew -q printVersion) .
+ARG SWISSQR_VERSION=""
+
 COPY --chown=gradle:gradle . /swissqr-api
 WORKDIR /swissqr-api
-RUN gradle --no-daemon distTar
+RUN gradle --no-daemon distTar ${SWISSQR_VERSION:+-PswissqrVersion=$SWISSQR_VERSION}
 WORKDIR /swissqr-api/build/distributions
 RUN tar -xf ./swissqr-bin.tar
 

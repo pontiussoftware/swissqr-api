@@ -51,7 +51,12 @@ docker run -p 8443:8443 \
 
 Alternatively, a configuration file can be mounted to ``/data/config.json``. Note that the image sets ``SWISSQR_PORT=8081``, which takes precedence over the port in the file. Request logs are written to ``/data/logs``.
 
-The project also comes with the Dockerfile, in case you want to build the image yourself. You can do so from within the project directory using ```docker build -t swissqr-api .```.
+The project also comes with the Dockerfile, in case you want to build the image yourself. You can do so from within the project directory using ```docker build --build-arg SWISSQR_VERSION=$(./gradlew -q printVersion) -t swissqr-api .```.
+
+## Versioning and releases
+The version of the service is not maintained in any file but derived from git: The tag ``vX.Y.Z`` ([semantic versioning](https://semver.org/)) is the only place a release version is set. A build of the tagged commit has the version ``X.Y.Z``, a build of any other commit a version of the form ``X.Y.Z-<n>-g<sha>`` (``n`` commits after ``vX.Y.Z``). ``./gradlew -q printVersion`` prints the version of the current checkout.
+
+A release is made by tagging a commit on the default branch and pushing the tag, e.g., ``git tag v1.3.0 && git push origin v1.3.0``. The release workflow then publishes the distribution and the OpenAPI document as GitHub release and the Docker image to the GitHub Container Registry.
 
 ## Credits
 Swiss QR API relies on a bunch of great open source-libraries. The ones I would like to mention here are:

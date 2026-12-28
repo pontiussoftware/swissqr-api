@@ -2,7 +2,7 @@
   "openapi" : "3.0.3",
   "info" : {
     "title" : "Swiss QR Web Service",
-    "version" : "1.3.0",
+    "version" : "0.0.0-unknown",
     "description" : "This is Open API web service that can be used to generate and read Swiss QR codes for invoices.\n\nUsage requires a valid API token!",
     "contact" : {
       "name" : "pontius software GmbH",

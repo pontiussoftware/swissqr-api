@@ -23,6 +23,9 @@ import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Paths
 
+/** Pattern used to remove line breaks from values that are written to the log. */
+private val LINE_BREAKS = Regex("[\\r\\n]+")
+
 /**
  * Entry point for Swiss QR API Service.
  *
@@ -30,8 +33,6 @@ import java.nio.file.Paths
  * @version 1.0.0
  */
 fun main(args: Array<String>) {
-
-    val requestLogger = LoggerFactory.getLogger("ch.pontius.swissqr.api.requests")
 
     /* Load config file and start service. */
     val configPath = Paths.get(args.firstOrNull() ?: "./config.json")
@@ -43,6 +44,9 @@ fun main(args: Array<String>) {
     if (config.logConfig != null && Files.isRegularFile(config.logConfig)) {
         System.getProperties().setProperty("log4j.configurationFile", config.logConfig.toString())
     }
+
+    /* Important: Loggers must not be obtained before the Log4j configuration file has been set. */
+    val requestLogger = LoggerFactory.getLogger("ch.pontius.swissqr.api.requests")
 
     Javalin.create { c ->
         /* Configure routes. */
@@ -111,9 +115,10 @@ fun main(args: Array<String>) {
             }
         }
     }.before { ctx ->
-        if (ctx.path().startsWith("/api/")) {
-            val req = ctx.req()
-            requestLogger.debug("API ${req.method} request to ${ctx.path()} with params (${ctx.queryParamMap().map { e -> "${e.key}=${e.value}" }.joinToString()}) from ${req.remoteAddr}")
+        if (ctx.path().startsWith("/api/") && requestLogger.isDebugEnabled) {
+            /* The API key is masked and line breaks are removed, so that parameters can neither leak the key nor forge log entries. */
+            val params = ctx.queryParamMap().map { e -> if (e.key == API_KEY_PARAM) "${e.key}=***" else "${e.key}=${e.value}" }.joinToString().replace(LINE_BREAKS, " ")
+            requestLogger.debug("API {} request to {} with params ({}) from {}", ctx.method(), ctx.path().replace(LINE_BREAKS, " "), params, ctx.req().remoteAddr)
         }
     }.error(401) { ctx ->
         ctx.json(ErrorStatus(401, "Unauthorized request!"))
